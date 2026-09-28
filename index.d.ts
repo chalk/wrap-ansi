@@ -39,3 +39,5 @@ console.log(wrapAnsi(input, 20));
 ```
 */
 export default function wrapAnsi(string: string, columns: number, options?: Options): string;
+
+export {}; // eslint-disable-line unicorn/require-module-specifiers -- It stops the implicit export of the declarations without `export`.

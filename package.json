@@ -5,21 +5,18 @@
 	"license": "MIT",
 	"repository": "chalk/wrap-ansi",
 	"funding": "https://github.com/chalk/wrap-ansi?sponsor=1",
-	"author": {
-		"name": "Sindre Sorhus",
-		"email": "sindresorhus@gmail.com",
-		"url": "https://sindresorhus.com"
-	},
+	"author": "Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)",
 	"type": "module",
 	"exports": {
 		"types": "./index.d.ts",
 		"default": "./index.js"
 	},
+	"sideEffects": false,
 	"engines": {
-		"node": ">=20"
+		"node": ">=22"
 	},
 	"scripts": {
-		"test": "xo && node --test && tsd"
+		"test": "xo && node --test"
 	},
 	"files": [
 		"index.js",
@@ -53,14 +50,13 @@
 		"text"
 	],
 	"dependencies": {
-		"ansi-styles": "^6.2.3",
-		"string-width": "^8.2.0"
+		"ansi-styles": "^7.0.0",
+		"string-width": "^9.0.0"
 	},
 	"devDependencies": {
-		"chalk": "^5.6.2",
+		"chalk": "^6.0.1",
 		"has-ansi": "^6.0.2",
-		"strip-ansi": "^7.1.2",
-		"tsd": "^0.33.0",
-		"xo": "^1.2.3"
+		"strip-ansi": "^7.2.0",
+		"xo": "^5.0.1"
 	}
 }

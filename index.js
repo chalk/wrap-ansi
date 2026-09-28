@@ -1,9 +1,12 @@
+/* eslint-disable regexp/no-control-character -- The C0 and C1 bytes are runtime *values* (ESCAPES is a Set of them) interpolated into a dynamically built RegExp source, so there is no source text to escape. */
+/* eslint-disable regexp/no-obscure-range -- These ranges are the ECMA-48 byte ranges themselves: CSI parameter bytes 0x30-0x3F, intermediate bytes 0x20-0x2F, final byte 0x40-0x7E, and the C0/C1 block. Spelling them out one by one would hide which protocol they encode. */
+/* eslint-disable unicorn/prefer-number-coercion -- ANSI parameters are `[0-9:;]*`, so `Number.parseInt(x, 10)` and `Number(x)` differ on a value like "12:34" (2 versus NaN). This parser intentionally reads the leading integer. */
 import stringWidth from 'string-width';
 import ansiStyles from 'ansi-styles';
 
-const ANSI_ESCAPE = '\u001B';
-const ANSI_ESCAPE_BELL = '\u0007';
-const C1_CSI = '\u009B';
+const ANSI_ESCAPE = '\u{1B}';
+const ANSI_ESCAPE_BELL = '\u{7}';
+const C1_CSI = '\u{9B}';
 const ANSI_CSI = '[';
 const ANSI_OSC = ']';
 const ANSI_SGR_TERMINATOR = 'm';
@@ -25,23 +28,24 @@ const ESCAPES = new Set([
 const ESCAPE_CHARACTERS = [...ESCAPES].join('');
 
 const CSI_INTRODUCER = `(?:${ANSI_ESCAPE}\\${ANSI_CSI}|${C1_CSI})`;
-const CSI_PARAMETERS = '[0-?]*[ -/]*[@-~]';
-const SGR_PARAMETERS = `(?<sgr>[0-9;:]*)${ANSI_SGR_TERMINATOR}`;
-const OSC_STRING_TERMINATOR = `(?:${ANSI_ESCAPE_BELL}|${ANSI_ESCAPE}\\\\)`;
-const OSC_STRING_PAYLOAD = String.raw`[^\u0000-\u001F\u007F-\u009F]*`;
+const CSI_PARAMETERS = String.raw`[0-?]*[\u{20}-\u{2F}]*[@-~]`;
+const SGR_PARAMETERS = `(?<sgr>[0-9:;]*)${ANSI_SGR_TERMINATOR}`;
+const OSC_STRING_TERMINATOR = String.raw`(?:${ANSI_ESCAPE_BELL}|${ANSI_ESCAPE}\\)`;
+const OSC_STRING_PAYLOAD = String.raw`[^\u{0}-\u{1F}\u{7F}-\u{9F}]*`;
 // A hyperlink is `OSC 8 ; parameters ; URI ST`, where `parameters` is a possibly empty list of `key=value` pairs joined by `:`.
-const LINK_PARAMETERS = String.raw`8;(?<parameters>[^;\u0000-\u001F\u007F-\u009F]*);(?<uri>${OSC_STRING_PAYLOAD})${OSC_STRING_TERMINATOR}`;
+const LINK_PARAMETERS = String.raw`8;(?<parameters>[^\u{0}-\u{1F};\u{7F}-\u{9F}]*);(?<uri>${OSC_STRING_PAYLOAD})${OSC_STRING_TERMINATOR}`;
 const OSC_STRING = `${OSC_STRING_PAYLOAD}${OSC_STRING_TERMINATOR}`;
 
 // Supported boundary: semicolon-delimited SGR styling, colon-delimited RGB/indexed colors, and OSC 8 hyperlinks are tracked, while ordinary CSI sequences and other complete 7-bit OSC commands are preserved as opaque zero-width units. This is intentionally not a terminal emulator, so other colon-delimited SGR semantics, C0 bytes inside sequences, DCS/SOS/PM/APC control strings, cancellations, generic ESC sequences, and 8-bit control-string forms are unsupported. Newlines always delimit input lines before ANSI parsing.
 const ANSI_ESCAPE_REGEX = new RegExp(
 	`${CSI_INTRODUCER}(?:${SGR_PARAMETERS}|${CSI_PARAMETERS})`
 	+ `|${ANSI_ESCAPE}\\${ANSI_OSC}(?:${LINK_PARAMETERS}|${OSC_STRING})`,
-	'y',
+	'vy',
 );
 
-const ANSI_SGR_MODIFIER_CLOSE_CODES = new Set(ansiStyles.codes.values());
-ANSI_SGR_MODIFIER_CLOSE_CODES.delete(ANSI_SGR_RESET);
+const ANSI_SGR_MODIFIER_CLOSE_CODES = new Set(
+	ansiStyles.codes.values().filter(code => code !== ANSI_SGR_RESET),
+);
 
 const segmenter = new Intl.Segmenter();
 // Complete ANSI sequences have already been removed before measuring these strings. Avoid string-width's ANSI scan so malformed sequences are not rescanned.
@@ -49,11 +53,11 @@ const getStringWidth = string => stringWidth(string, {countAnsiEscapeCodes: true
 const TAB_SIZE = 8;
 
 // Finds the next character that could introduce a sequence, so plain text is skipped in one native step.
-const ESCAPE_INTRODUCER_REGEX = new RegExp(`[${ESCAPE_CHARACTERS}]`, 'g');
+const ESCAPE_INTRODUCER_REGEX = new RegExp(`[${ESCAPE_CHARACTERS}]`, 'gv');
 // The final pass only cares about sequences and row boundaries, so it skips everything else in one native step.
-const ROW_BOUNDARY_REGEX = new RegExp(`[\\n${ESCAPE_CHARACTERS}]`, 'g');
+const ROW_BOUNDARY_REGEX = new RegExp(String.raw`[\n${ESCAPE_CHARACTERS}]`, 'gv');
 // Every printable ASCII character is its own grapheme cluster of width one, which lets the segmenter be skipped.
-const ASCII_PRINTABLE_REGEX = /^[ -~]*$/;
+const ASCII_PRINTABLE_REGEX = /^[ -~]*$/v;
 
 const wrapAnsiCode = code => `${ANSI_ESCAPE}${ANSI_CSI}${code}${ANSI_SGR_TERMINATOR}`;
 const wrapAnsiHyperlink = (url, parameters = '') => `${ANSI_ESCAPE}${ANSI_ESCAPE_LINK}${parameters};${url}${ANSI_ESCAPE_BELL}`;
@@ -164,16 +168,20 @@ const splitWords = string => {
 	return words;
 };
 
+const isDigits = value => /^\d+$/v.test(value);
+const isDigitsOrEmpty = value => /^\d*$/v.test(value);
+
 const getColonColorToken = parameter => {
 	const parts = parameter.split(':');
 	const code = Number.parseInt(parts[0], 10);
-	const mode = Number.parseInt(parts[1], 10);
 
 	if (![ANSI_SGR_FOREGROUND_EXTENDED, ANSI_SGR_BACKGROUND_EXTENDED, ANSI_SGR_UNDERLINE_COLOR_EXTENDED].includes(code)) {
 		return;
 	}
 
-	if (mode === ANSI_SGR_COLOR_MODE_256 && parts.length === 3 && /^\d+$/.test(parts[2])) {
+	const mode = Number.parseInt(parts[1], 10);
+
+	if (mode === ANSI_SGR_COLOR_MODE_256 && parts.length === 3 && isDigits(parts[2])) {
 		return {code, open: parameter, hasArguments: true};
 	}
 
@@ -183,7 +191,7 @@ const getColonColorToken = parameter => {
 
 	const components = parts.length === 6 ? parts.slice(3) : parts.slice(2);
 	const colorSpace = parts.length === 6 ? parts[2] : undefined;
-	if (components.length === 3 && components.every(component => /^\d+$/.test(component)) && (colorSpace === undefined || /^\d*$/.test(colorSpace))) {
+	if (components.length === 3 && components.every(component => isDigits(component)) && (colorSpace === undefined || isDigitsOrEmpty(colorSpace))) {
 		return {code, open: parameter, hasArguments: true};
 	}
 };
@@ -209,7 +217,7 @@ const getSgrTokens = sgrParameters => {
 			continue;
 		}
 
-		if (code === ANSI_SGR_FOREGROUND_EXTENDED || code === ANSI_SGR_BACKGROUND_EXTENDED || code === ANSI_SGR_UNDERLINE_COLOR_EXTENDED) {
+		if ([ANSI_SGR_FOREGROUND_EXTENDED, ANSI_SGR_BACKGROUND_EXTENDED, ANSI_SGR_UNDERLINE_COLOR_EXTENDED].includes(code)) {
 			if (index + 1 >= parameters.length) {
 				break;
 			}
@@ -370,7 +378,7 @@ const applyLeadingSgrResets = (string, startIndex, activeStyles) => {
 	}
 };
 
-const getClosingSgrSequence = activeStyles => [...activeStyles].reverse().map(activeStyle => wrapAnsiCode(activeStyle.close)).join('');
+const getClosingSgrSequence = activeStyles => [...activeStyles].toReversed().map(activeStyle => wrapAnsiCode(activeStyle.close)).join('');
 const getOpeningSgrSequence = activeStyles => activeStyles.map(activeStyle => wrapAnsiCode(activeStyle.open)).join('');
 
 // Wrap a long word across multiple rows
@@ -393,10 +401,12 @@ const wrapWord = (rows, word, columns, rowWidth) => {
 		rows[rows.length - 1] += token.value;
 		visible += token.width;
 
-		if (visible === columns && index < tokens.length - 1) {
-			rows.push('');
-			visible = 0;
+		if (!(visible === columns && index < tokens.length - 1)) {
+			continue;
 		}
+
+		rows.push('');
+		visible = 0;
 	}
 
 	// It's possible that the last row we copy over is only
@@ -462,13 +472,15 @@ const expandTabs = line => {
 			expandedLine += segment;
 			plainTextSinceTab += segment;
 
-			if (index < segments.length - 1) {
-				visible += getStringWidth(plainTextSinceTab);
-				plainTextSinceTab = '';
-				const spaces = TAB_SIZE - (visible % TAB_SIZE);
-				expandedLine += ' '.repeat(spaces);
-				visible += spaces;
+			if (index >= segments.length - 1) {
+				continue;
 			}
+
+			visible += getStringWidth(plainTextSinceTab);
+			plainTextSinceTab = '';
+			const spaces = TAB_SIZE - (visible % TAB_SIZE);
+			expandedLine += ' '.repeat(spaces);
+			visible += spaces;
 		}
 	};
 
@@ -534,14 +546,16 @@ const restoreStylesAcrossRows = preString => {
 		copiedIndex = index;
 
 		// An empty row has nothing to style, so the styles stay closed until the next row with content. A trailing row break leaves no row at all.
-		if (index < preString.length && preString[index] !== '\n') {
-			const openingStyles = [...activeStyles];
-			applyLeadingSgrResets(preString, index, openingStyles);
-			returnValue += getOpeningSgrSequence(openingStyles);
+		if (index >= preString.length || preString[index] === '\n') {
+			continue;
+		}
 
-			if (activeHyperlink) {
-				returnValue += wrapAnsiHyperlink(activeHyperlink.uri, activeHyperlink.parameters);
-			}
+		const openingStyles = [...activeStyles];
+		applyLeadingSgrResets(preString, index, openingStyles);
+		returnValue += getOpeningSgrSequence(openingStyles);
+
+		if (activeHyperlink) {
+			returnValue += wrapAnsiHyperlink(activeHyperlink.uri, activeHyperlink.parameters);
 		}
 	}
 
@@ -570,7 +584,7 @@ const exec = (string, columns, options = {}) => {
 	for (const word of words) {
 		const rowIndex = rows.length - 1;
 
-		if (options.trim !== false && trimmedRowIndex !== rowIndex) {
+		if (trimmedRowIndex !== rowIndex && options.trim !== false) {
 			const row = rows[rowIndex];
 			const trimmedRow = row.trimStart();
 
