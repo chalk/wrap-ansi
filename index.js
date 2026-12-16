@@ -676,7 +676,7 @@ const exec = (string, columns, options = {}) => {
 		rows = rows.map(row => stringVisibleTrimSpacesRight(row));
 	}
 
-	return restoreStylesAcrossRows(rows.join('\n'));
+	return rows.join('\n');
 };
 
 // Normalize the text, but not the sequences: a combining mark that follows a sequence composes with its last character and destroys it.
@@ -692,11 +692,13 @@ const normalizeText = string => {
 	return normalizedString;
 };
 
-// For each newline, invoke the method separately.
+// For each newline, invoke the method separately. The styles are restored on the combined rows, as they can span newlines in the input.
 export default function wrapAnsi(string, columns, options) {
-	return normalizeText(String(string))
+	const wrappedString = normalizeText(String(string))
 		.replaceAll('\r\n', '\n')
 		.split('\n')
 		.map(line => exec(expandTabs(line), columns, options))
 		.join('\n');
+
+	return restoreStylesAcrossRows(wrappedString);
 }

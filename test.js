@@ -646,3 +646,15 @@ test('keeps a grapheme cluster together when a sequence falls inside it', () => 
 		assert.equal(wrapAnsi('xa\u{1B}[1m\u{1B}]8;;https://example.com\u{7}\u{301}\u{1B}]8;;\u{7}\u{1B}[22m\u{323}b', 2, options), 'xa\u{1B}[1m\u{1B}]8;;https://example.com\u{7}\u{301}\u{1B}]8;;\u{7}\u{1B}[22m\u{323}\nb');
 	}
 });
+
+test('keeps styles across newlines in the input', () => {
+	assert.equal(wrapAnsi('\u{1B}[31mfoo bar\nbaz\u{1B}[39m', 10), '\u{1B}[31mfoo bar\u{1B}[39m\n\u{1B}[31mbaz\u{1B}[39m');
+
+	// The bold of the first line must survive a wrap in the second line, as bold and dim share a close code
+	assert.equal(wrapAnsi('\u{1B}[1mone\n\u{1B}[2mtwo six\u{1B}[0m', 3), '\u{1B}[1mone\u{1B}[22m\n\u{1B}[1m\u{1B}[2mtwo\u{1B}[22m\u{1B}[22m\n\u{1B}[1m\u{1B}[2msix\u{1B}[0m');
+
+	// An empty row in between does not lose the style
+	assert.equal(wrapAnsi('\u{1B}[31mfoo\n\nbar\u{1B}[39m', 3), '\u{1B}[31mfoo\u{1B}[39m\n\n\u{1B}[31mbar\u{1B}[39m');
+
+	assert.equal(wrapAnsi('\u{1B}]8;;https://example.com\u{7}foo\nbar\u{1B}]8;;\u{7}', 3), '\u{1B}]8;;https://example.com\u{7}foo\u{1B}]8;;\u{7}\n\u{1B}]8;;https://example.com\u{7}bar\u{1B}]8;;\u{7}');
+});
