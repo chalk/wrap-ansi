@@ -67,7 +67,7 @@ By default, an attempt is made to split words at spaces, ensuring that they don'
 Type: `boolean`\
 Default: `true`
 
-Whitespace on all lines is removed by default. Set this option to `false` if you don't want to trim.
+Spaces at the start and end of each line are removed by default. Set this option to `false` if you don't want to trim.
 
 ## Related
 

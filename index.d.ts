@@ -14,7 +14,7 @@ export type Options = {
 	readonly wordWrap?: boolean;
 
 	/**
-	Whitespace on all lines is removed by default. Set this option to `false` if you don't want to trim.
+	Spaces at the start and end of each line are removed by default. Set this option to `false` if you don't want to trim.
 
 	@default true
 	*/
