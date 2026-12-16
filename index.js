@@ -35,11 +35,14 @@ const OSC_STRING_PAYLOAD = String.raw`[^\u{0}-\u{1F}\u{7F}-\u{9F}]*`;
 // A hyperlink is `OSC 8 ; parameters ; URI ST`, where `parameters` is a possibly empty list of `key=value` pairs joined by `:`.
 const LINK_PARAMETERS = String.raw`8;(?<parameters>[^\u{0}-\u{1F};\u{7F}-\u{9F}]*);(?<uri>${OSC_STRING_PAYLOAD})${OSC_STRING_TERMINATOR}`;
 const OSC_STRING = `${OSC_STRING_PAYLOAD}${OSC_STRING_TERMINATOR}`;
+// Selects a character set, like the `ESC ( B` that `tput sgr0` outputs.
+const CHARACTER_SET_SEQUENCE = String.raw`${ANSI_ESCAPE}[\(\)][0-~]`;
 
-// Supported boundary: semicolon-delimited SGR styling, colon-delimited RGB/indexed colors, and OSC 8 hyperlinks are tracked, while ordinary CSI sequences and other complete 7-bit OSC commands are preserved as opaque zero-width units. This is intentionally not a terminal emulator, so other colon-delimited SGR semantics, C0 bytes inside sequences, DCS/SOS/PM/APC control strings, cancellations, generic ESC sequences, and 8-bit control-string forms are unsupported. Newlines always delimit input lines before ANSI parsing.
+// Supported boundary: semicolon-delimited SGR styling, colon-delimited RGB/indexed colors, and OSC 8 hyperlinks are tracked, while ordinary CSI sequences, other complete 7-bit OSC commands, and `ESC (` and `ESC )` character set sequences are preserved as opaque zero-width units. This is intentionally not a terminal emulator, so other colon-delimited SGR semantics, C0 bytes inside sequences, DCS/SOS/PM/APC control strings, cancellations, other ESC sequences, and 8-bit control-string forms are unsupported. Newlines always delimit input lines before ANSI parsing.
 const ANSI_ESCAPE_REGEX = new RegExp(
 	`${CSI_INTRODUCER}(?:${SGR_PARAMETERS}|${CSI_PARAMETERS})`
-	+ `|${ANSI_ESCAPE}\\${ANSI_OSC}(?:${LINK_PARAMETERS}|${OSC_STRING})`,
+	+ `|${ANSI_ESCAPE}\\${ANSI_OSC}(?:${LINK_PARAMETERS}|${OSC_STRING})`
+	+ `|${CHARACTER_SET_SEQUENCE}`,
 	'vy',
 );
 

@@ -678,3 +678,10 @@ test('keeps whitespace other than spaces', () => {
 	assert.equal(wrapAnsi('\u{3000}吾輩は 猫である', 80), '\u{3000}吾輩は 猫である');
 	assert.equal(wrapAnsi('foo \u{A0}bar baz', 4), 'foo\n\u{A0}bar\nbaz');
 });
+
+test('treats character set sequences as zero width and never splits them', () => {
+	// `tput sgr0` outputs `ESC ( B` before the reset
+	assert.equal(wrapAnsi('\u{1B}[1mbold\u{1B}(B\u{1B}[m text', 9), '\u{1B}[1mbold\u{1B}(B\u{1B}[m text');
+	assert.equal(wrapAnsi('\u{1B}[1mab\u{1B}(B\u{1B}[m', 3, {hard: true}), '\u{1B}[1mab\u{1B}(B\u{1B}[m');
+	assert.equal(wrapAnsi('\u{1B})0abcd', 2, {hard: true}), '\u{1B})0ab\ncd');
+});
