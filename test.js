@@ -594,6 +594,7 @@ test('closes and reopens styles around a carriage return before a wrap', () => {
 test('keeps a row of zero-width words linear rather than quadratic', {timeout: 3000}, () => {
 	const zeroWidthWords = 'a' + ' \u{1B}[31m'.repeat(80_000);
 	assert.equal(stripAnsi(wrapAnsi(zeroWidthWords, 80)), 'a');
+	assert.equal(wrapAnsi(zeroWidthWords, 80, {wordWrap: false}), zeroWidthWords.replaceAll(' ', ''));
 
 	const unterminatedCsi = `\u{1B}[${'1'.repeat(80_000)}${' '.repeat(80_000)}`;
 	assert.ok(wrapAnsi(unterminatedCsi, 80).startsWith(`\u{1B}[${'1'.repeat(80_000)}`));
@@ -607,8 +608,8 @@ test('places the word after a hard-wrapped word at the right column', () => {
 });
 
 test('does not reopen styles on a trailing empty row', () => {
-	assert.equal(wrapAnsi('\u{1B}[31mabc ', 3, {wordWrap: false}), '\u{1B}[31mabc\u{1B}[39m\n');
-	assert.equal(wrapAnsi('\u{1B}]8;;https://example.com\u{7}abc ', 3, {wordWrap: false}), '\u{1B}]8;;https://example.com\u{7}abc\u{1B}]8;;\u{7}\n');
+	assert.equal(wrapAnsi('\u{1B}[31mabc\n', 3), '\u{1B}[31mabc\u{1B}[39m\n');
+	assert.equal(wrapAnsi('\u{1B}]8;;https://example.com\u{7}abc\n', 3), '\u{1B}]8;;https://example.com\u{7}abc\u{1B}]8;;\u{7}\n');
 });
 
 test('keeps a sequence whole when a combining mark follows it', () => {
@@ -657,4 +658,16 @@ test('keeps styles across newlines in the input', () => {
 	assert.equal(wrapAnsi('\u{1B}[31mfoo\n\nbar\u{1B}[39m', 3), '\u{1B}[31mfoo\u{1B}[39m\n\n\u{1B}[31mbar\u{1B}[39m');
 
 	assert.equal(wrapAnsi('\u{1B}]8;;https://example.com\u{7}foo\nbar\u{1B}]8;;\u{7}', 3), '\u{1B}]8;;https://example.com\u{7}foo\u{1B}]8;;\u{7}\n\u{1B}]8;;https://example.com\u{7}bar\u{1B}]8;;\u{7}');
+});
+
+test('does not add spaces past the column limit before a zero-width space', () => {
+	assert.equal(wrapAnsi('abc \u{200B} def', 3, {wordWrap: false}), 'abc\u{200B}\ndef');
+	assert.equal(wrapAnsi('abc\t\u{200B}\tdef', 3, {wordWrap: false}), 'abc\u{200B}\ndef');
+});
+
+test('does not add an empty row for trailing spaces when word wrapping is disabled', () => {
+	assert.equal(wrapAnsi('abc ', 3, {wordWrap: false}), 'abc');
+	assert.equal(wrapAnsi('abc   \ndef', 3, {wordWrap: false}), 'abc\ndef');
+	assert.equal(wrapAnsi('abc   def', 3, {wordWrap: false}), 'abc\ndef');
+	assert.equal(wrapAnsi('abc ', 3, {wordWrap: false, trim: false}), 'abc\n ');
 });

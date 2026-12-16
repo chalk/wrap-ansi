@@ -627,13 +627,13 @@ const exec = (string, columns, options = {}) => {
 		if (isFirstWord) {
 			isFirstWord = false;
 		} else {
-			if (rowLength >= columns && (options.wordWrap === false || options.trim === false)) {
+			if (rowLength >= columns && options.trim === false) {
 				// If we start with a new word but the current row length equals the length of the columns, add a new row
 				rows.push('');
 				rowLength = 0;
 			}
 
-			if (rowLength > 0 || options.trim === false) {
+			if ((rowLength > 0 && rowLength < columns) || options.trim === false) {
 				rows[rows.length - 1] += ' ';
 				rowLength++;
 			}
@@ -663,7 +663,7 @@ const exec = (string, columns, options = {}) => {
 			rowLength = 0;
 		}
 
-		if (rowLength + word.width > columns && options.wordWrap === false) {
+		if (word.width > columns && options.wordWrap === false) {
 			rowLength = wrapWord(rows, word.value, columns, rowLength);
 			continue;
 		}
