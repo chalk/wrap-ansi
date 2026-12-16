@@ -107,36 +107,62 @@ const forEachSegment = (string, onPlainText, onEscape = () => {}) => {
 	}
 };
 
-// The visible width of a string, ignoring escape sequences.
-const getWidth = string => {
-	let plainText = '';
-
-	forEachSegment(string, part => {
-		plainText += part;
-	});
-
-	return getStringWidth(plainText);
-};
-
-// Split a string into escape sequences, which are zero width and must never be split, and grapheme clusters.
-// The supported boundary is between grapheme clusters and ANSI sequences; ANSI inserted inside a cluster is treated as separate segments.
-const getTokens = string => {
-	const tokens = [];
+// The visible text of a string, without escape sequences.
+const getVisibleText = string => {
+	let visibleText = '';
 
 	forEachSegment(string, plainText => {
-		if (ASCII_PRINTABLE_REGEX.test(plainText)) {
+		visibleText += plainText;
+	});
+
+	return visibleText;
+};
+
+// The visible width of a string, ignoring escape sequences.
+const getWidth = string => getStringWidth(getVisibleText(string));
+
+// Split a string into escape sequences, which are zero width and must never be split, and grapheme clusters.
+// The clusters come from the visible text alone, so a sequence inside a cluster does not split it. It becomes part of the token of that cluster.
+const getTokens = string => {
+	const visibleText = getVisibleText(string);
+	const tokens = [];
+
+	if (ASCII_PRINTABLE_REGEX.test(visibleText)) {
+		forEachSegment(string, plainText => {
 			for (const character of plainText) {
 				tokens.push({value: character, width: 1});
 			}
+		}, escape => {
+			tokens.push({value: escape, width: 0});
+		});
 
-			return;
+		return tokens;
+	}
+
+	// The width of each cluster by its start index. The end of the text also counts as a start, so that trailing sequences get their own tokens.
+	const clusterWidths = new Map([[visibleText.length, 0]]);
+
+	for (const {segment, index} of segmenter.segment(visibleText)) {
+		clusterWidths.set(index, getStringWidth(segment));
+	}
+
+	let visibleIndex = 0;
+
+	const addToken = (value, width) => {
+		if (clusterWidths.has(visibleIndex)) {
+			tokens.push({value, width});
+		} else {
+			tokens.at(-1).value += value;
 		}
+	};
 
-		for (const {segment} of segmenter.segment(plainText)) {
-			tokens.push({value: segment, width: getStringWidth(segment)});
+	forEachSegment(string, plainText => {
+		for (const character of plainText) {
+			addToken(character, clusterWidths.get(visibleIndex));
+			visibleIndex += character.length;
 		}
 	}, escape => {
-		tokens.push({value: escape, width: 0});
+		addToken(escape, 0);
 	});
 
 	return tokens;
@@ -415,7 +441,7 @@ const wrapWord = (rows, word, columns, rowWidth) => {
 		rows[rows.length - 2] += rows.pop();
 	}
 
-	// The tokens are measured one by one, so a grapheme cluster that an escape sequence splits is counted once per part rather than once as a whole. Only the finished row tells the true width, and it is at most one row long to measure.
+	// The last row may have been merged into the one before it, so `visible` can be out of date. Only the finished row tells the true width, and it is at most one row long to measure.
 	return getWidth(rows.at(-1));
 };
 

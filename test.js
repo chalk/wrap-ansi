@@ -637,3 +637,12 @@ test('does not normalize text inside OSC sequences', () => {
 	const input = '\u{1B}]0;Å\u{7}text';
 	assert.equal(wrapAnsi(input, 10), input);
 });
+
+test('keeps a grapheme cluster together when a sequence falls inside it', () => {
+	for (const options of [{hard: true}, {wordWrap: false}]) {
+		assert.equal(wrapAnsi('a\u{1B}[0m\u{301}b', 1, options), 'a\u{1B}[0m\u{301}\nb');
+		assert.equal(wrapAnsi('👩\u{1B}[31m\u{200D}💻x\u{1B}[39m', 2, options), '👩\u{1B}[31m\u{200D}💻\u{1B}[39m\n\u{1B}[31mx\u{1B}[39m');
+		// Multiple sequences inside one cluster, including a hyperlink
+		assert.equal(wrapAnsi('xa\u{1B}[1m\u{1B}]8;;https://example.com\u{7}\u{301}\u{1B}]8;;\u{7}\u{1B}[22m\u{323}b', 2, options), 'xa\u{1B}[1m\u{1B}]8;;https://example.com\u{7}\u{301}\u{1B}]8;;\u{7}\u{1B}[22m\u{323}\nb');
+	}
+});
