@@ -671,3 +671,10 @@ test('does not add an empty row for trailing spaces when word wrapping is disabl
 	assert.equal(wrapAnsi('abc   def', 3, {wordWrap: false}), 'abc\ndef');
 	assert.equal(wrapAnsi('abc ', 3, {wordWrap: false, trim: false}), 'abc\n ');
 });
+
+test('keeps whitespace other than spaces', () => {
+	assert.equal(wrapAnsi('foo\n \u{A0} \n\u{3000}\nbar', 80), 'foo\n\u{A0}\n\u{3000}\nbar');
+	assert.equal(wrapAnsi('\u{A0}\u{A0}foo bar', 80), '\u{A0}\u{A0}foo bar');
+	assert.equal(wrapAnsi('\u{3000}吾輩は 猫である', 80), '\u{3000}吾輩は 猫である');
+	assert.equal(wrapAnsi('foo \u{A0}bar baz', 4), 'foo\n\u{A0}bar\nbaz');
+});

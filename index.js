@@ -594,7 +594,7 @@ const restoreStylesAcrossRows = preString => {
 //
 // 'soft' allows long words to expand past the column length.
 const exec = (string, columns, options = {}) => {
-	if (options.trim !== false && string.trim() === '') {
+	if (options.trim !== false && /^ *$/v.test(string)) {
 		return '';
 	}
 
@@ -602,28 +602,10 @@ const exec = (string, columns, options = {}) => {
 	let rows = [''];
 	// Tracked as rows are built. Remeasuring the row for every word makes wrapping quadratic in the line length.
 	let rowLength = 0;
-	// Words are only ever appended, so a row that already starts with content can never become trimmable again. Retrimming it for every word makes wrapping quadratic in the line length.
-	let trimmedRowIndex = -1;
 
 	let isFirstWord = true;
 
 	for (const word of words) {
-		const rowIndex = rows.length - 1;
-
-		if (trimmedRowIndex !== rowIndex && options.trim !== false) {
-			const row = rows[rowIndex];
-			const trimmedRow = row.trimStart();
-
-			if (trimmedRow.length !== row.length) {
-				rows[rowIndex] = trimmedRow;
-				rowLength = getWidth(trimmedRow);
-			}
-
-			if (trimmedRow.length > 0) {
-				trimmedRowIndex = rowIndex;
-			}
-		}
-
 		if (isFirstWord) {
 			isFirstWord = false;
 		} else {
